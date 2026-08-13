@@ -1,5 +1,5 @@
-// FeedbackManager — browser-native sound and haptic cues shared by every game.
-// Uses short synthesized tones so the portal has no audio asset downloads.
+// FeedbackManager — browser-native sound, haptic, and visual feedback shared by every game.
+// Accessibility preferences live in one versioned local record so every portal route starts in sync.
 
 export type FeedbackCue =
   | "tap"
@@ -21,7 +21,25 @@ export interface VisualCue {
   color: string;
 }
 
+export interface AccessibilityPreferences {
+  version: 1;
+  soundEnabled: boolean;
+  hapticsEnabled: boolean;
+  visualEnabled: boolean;
+}
+
 type ToneShape = OscillatorType;
+
+const PREFERENCES_KEY = "micro-games-accessibility-preferences-v1";
+const LEGACY_SOUND_KEY = "micro-games-sound";
+const LEGACY_HAPTICS_KEY = "micro-games-haptics";
+const LEGACY_VISUAL_KEY = "micro-games-visual-cues";
+const DEFAULT_PREFERENCES: AccessibilityPreferences = {
+  version: 1,
+  soundEnabled: true,
+  hapticsEnabled: true,
+  visualEnabled: false,
+};
 
 const HAPTICS: Record<FeedbackCue, number | number[]> = {
   tap: 12,
@@ -49,53 +67,116 @@ const VISUAL_CUES: Record<FeedbackCue, Omit<VisualCue, "cue">> = {
   defeat: { icon: "×", label: "Run ended", detail: "This attempt has concluded.", color: "#FCA5A5" },
 };
 
+function isValidPreferences(value: unknown): value is AccessibilityPreferences {
+  if (!value || typeof value !== "object") return false;
+  const preferences = value as Record<string, unknown>;
+  return preferences.version === 1
+    && typeof preferences.soundEnabled === "boolean"
+    && typeof preferences.hapticsEnabled === "boolean"
+    && typeof preferences.visualEnabled === "boolean";
+}
+
 class FeedbackManager {
   private context: AudioContext | null = null;
-  private soundEnabled = true;
-  private hapticsEnabled = true;
-  private visualEnabled = false;
+  private preferences: AccessibilityPreferences = { ...DEFAULT_PREFERENCES };
   private initialized = false;
   private visualListeners = new Set<(cue: VisualCue) => void>();
+  private preferenceListeners = new Set<(preferences: AccessibilityPreferences) => void>();
+
+  private storageListener = (event: StorageEvent) => {
+    if (event.key !== PREFERENCES_KEY || !event.newValue) return;
+    try {
+      const next = JSON.parse(event.newValue);
+      if (!isValidPreferences(next)) return;
+      this.preferences = { ...next };
+      this.emitPreferenceChange();
+    } catch {
+      // Corrupted values are ignored so a separate browser tab cannot break play.
+    }
+  };
 
   private initialize() {
     if (this.initialized || typeof window === "undefined") return;
     this.initialized = true;
-    this.soundEnabled = window.localStorage.getItem("micro-games-sound") !== "off";
-    this.hapticsEnabled = window.localStorage.getItem("micro-games-haptics") !== "off";
-    this.visualEnabled = window.localStorage.getItem("micro-games-visual-cues") === "on";
+    this.preferences = this.readStoredPreferences();
+    window.addEventListener("storage", this.storageListener);
+  }
+
+  private readStoredPreferences(): AccessibilityPreferences {
+    try {
+      const saved = window.localStorage.getItem(PREFERENCES_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (isValidPreferences(parsed)) return { ...parsed };
+      }
+
+      // Migrate the three original keys the first time a player receives this version.
+      const migrated: AccessibilityPreferences = {
+        version: 1,
+        soundEnabled: window.localStorage.getItem(LEGACY_SOUND_KEY) !== "off",
+        hapticsEnabled: window.localStorage.getItem(LEGACY_HAPTICS_KEY) !== "off",
+        visualEnabled: window.localStorage.getItem(LEGACY_VISUAL_KEY) === "on",
+      };
+      this.persist(migrated);
+      return migrated;
+    } catch {
+      return { ...DEFAULT_PREFERENCES };
+    }
+  }
+
+  private persist(preferences = this.preferences) {
+    try {
+      window.localStorage.setItem(PREFERENCES_KEY, JSON.stringify(preferences));
+    } catch {
+      // Private browsing or storage quotas should not prevent in-session preferences.
+    }
+  }
+
+  private emitPreferenceChange() {
+    const snapshot = this.getPreferences();
+    this.preferenceListeners.forEach((listener) => listener(snapshot));
+  }
+
+  getPreferences(): AccessibilityPreferences {
+    this.initialize();
+    return { ...this.preferences };
+  }
+
+  subscribePreferences(listener: (preferences: AccessibilityPreferences) => void) {
+    this.initialize();
+    this.preferenceListeners.add(listener);
+    return () => this.preferenceListeners.delete(listener);
+  }
+
+  setPreferences(update: Partial<Omit<AccessibilityPreferences, "version">>) {
+    this.initialize();
+    this.preferences = { ...this.preferences, ...update, version: 1 };
+    this.persist();
+    this.emitPreferenceChange();
   }
 
   isSoundEnabled() {
-    this.initialize();
-    return this.soundEnabled;
+    return this.getPreferences().soundEnabled;
   }
 
   isHapticsEnabled() {
-    this.initialize();
-    return this.hapticsEnabled;
+    return this.getPreferences().hapticsEnabled;
   }
 
   isVisualEnabled() {
-    this.initialize();
-    return this.visualEnabled;
+    return this.getPreferences().visualEnabled;
   }
 
   setSoundEnabled(enabled: boolean) {
-    this.initialize();
-    this.soundEnabled = enabled;
-    window.localStorage.setItem("micro-games-sound", enabled ? "on" : "off");
+    this.setPreferences({ soundEnabled: enabled });
   }
 
   setHapticsEnabled(enabled: boolean) {
-    this.initialize();
-    this.hapticsEnabled = enabled;
-    window.localStorage.setItem("micro-games-haptics", enabled ? "on" : "off");
+    this.setPreferences({ hapticsEnabled: enabled });
   }
 
   setVisualEnabled(enabled: boolean) {
-    this.initialize();
-    this.visualEnabled = enabled;
-    window.localStorage.setItem("micro-games-visual-cues", enabled ? "on" : "off");
+    this.setPreferences({ visualEnabled: enabled });
   }
 
   subscribeVisualCues(listener: (cue: VisualCue) => void) {
@@ -107,7 +188,7 @@ class FeedbackManager {
     this.initialize();
     this.playSound(cue);
     this.vibrate(cue);
-    if (this.visualEnabled) {
+    if (this.preferences.visualEnabled) {
       const visual = { cue, ...VISUAL_CUES[cue] };
       this.visualListeners.forEach((listener) => listener(visual));
     }
@@ -143,7 +224,7 @@ class FeedbackManager {
   }
 
   private playSound(cue: FeedbackCue) {
-    if (!this.soundEnabled) return;
+    if (!this.preferences.soundEnabled) return;
     switch (cue) {
       case "tap": this.tone(660, 0.045, 0.035, "sine"); break;
       case "assign": this.tone(320, 0.065, 0.045, "triangle", 0, 400); break;
@@ -173,7 +254,7 @@ class FeedbackManager {
   }
 
   private vibrate(cue: FeedbackCue) {
-    if (!this.hapticsEnabled || typeof navigator === "undefined" || !("vibrate" in navigator)) return;
+    if (!this.preferences.hapticsEnabled || typeof navigator === "undefined" || !("vibrate" in navigator)) return;
     try {
       navigator.vibrate(HAPTICS[cue]);
     } catch {

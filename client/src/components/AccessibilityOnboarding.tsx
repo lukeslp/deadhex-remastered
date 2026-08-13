@@ -1,5 +1,5 @@
 // AccessibilityOnboarding — first-run preference setup for sound, haptics, and visual cue labels.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Dialog,
   DialogContent,
@@ -8,7 +8,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "./ui/dialog";
-import { feedback } from "../lib/feedback";
+import { feedback, type AccessibilityPreferences } from "../lib/feedback";
 
 const ONBOARDING_KEY = "micro-games-accessibility-onboarding-seen";
 
@@ -45,9 +45,12 @@ function PreferenceCard({ icon, title, description, enabled, onToggle }: Prefere
 export default function AccessibilityOnboarding() {
   const [open, setOpen] = useState(() => typeof window !== "undefined" && window.localStorage.getItem(ONBOARDING_KEY) !== "1");
   const [step, setStep] = useState(1);
-  const [soundEnabled, setSoundEnabled] = useState(() => feedback.isSoundEnabled());
-  const [hapticsEnabled, setHapticsEnabled] = useState(() => feedback.isHapticsEnabled());
-  const [visualEnabled, setVisualEnabled] = useState(() => feedback.isVisualEnabled());
+  const [preferences, setPreferences] = useState<AccessibilityPreferences>(() => feedback.getPreferences());
+
+  useEffect(() => {
+    const unsubscribe = feedback.subscribePreferences(setPreferences);
+    return () => { unsubscribe(); };
+  }, []);
 
   const finish = () => {
     window.localStorage.setItem(ONBOARDING_KEY, "1");
@@ -55,30 +58,26 @@ export default function AccessibilityOnboarding() {
   };
 
   const toggleSound = () => {
-    const next = !soundEnabled;
+    const next = !feedback.getPreferences().soundEnabled;
     feedback.setSoundEnabled(next);
-    setSoundEnabled(next);
     if (next) feedback.trigger("tap");
   };
 
   const toggleHaptics = () => {
-    const next = !hapticsEnabled;
+    const next = !feedback.getPreferences().hapticsEnabled;
     feedback.setHapticsEnabled(next);
-    setHapticsEnabled(next);
     if (next) feedback.trigger("tap");
   };
 
   const toggleVisuals = () => {
-    const next = !visualEnabled;
+    const next = !feedback.getPreferences().visualEnabled;
     feedback.setVisualEnabled(next);
-    setVisualEnabled(next);
     if (next) feedback.trigger("positive");
   };
 
   const preview = () => {
-    if (!visualEnabled) {
+    if (!feedback.getPreferences().visualEnabled) {
       feedback.setVisualEnabled(true);
-      setVisualEnabled(true);
     }
     feedback.trigger("danger");
   };
@@ -100,9 +99,9 @@ export default function AccessibilityOnboarding() {
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-2" aria-label="Feedback preferences">
-              <PreferenceCard icon="🔊" title="Sound effects" description="Short tones confirm actions, rewards, and hazards." enabled={soundEnabled} onToggle={toggleSound} />
-              <PreferenceCard icon="⌁" title="Haptic feedback" description="Supported phones and controllers can use gentle vibration." enabled={hapticsEnabled} onToggle={toggleHaptics} />
-              <PreferenceCard icon="👁" title="Visual cue labels" description="Every sound or vibration is also shown as a clear text label and icon." enabled={visualEnabled} onToggle={toggleVisuals} />
+              <PreferenceCard icon="🔊" title="Sound effects" description="Short tones confirm actions, rewards, and hazards." enabled={preferences.soundEnabled} onToggle={toggleSound} />
+              <PreferenceCard icon="⌁" title="Haptic feedback" description="Supported phones and controllers can use gentle vibration." enabled={preferences.hapticsEnabled} onToggle={toggleHaptics} />
+              <PreferenceCard icon="👁" title="Visual cue labels" description="Every sound or vibration is also shown as a clear text label and icon." enabled={preferences.visualEnabled} onToggle={toggleVisuals} />
             </div>
             <DialogFooter className="mt-2">
               <button type="button" onClick={finish} className="min-h-11 rounded-lg px-3 text-sm text-white/70 underline-offset-4 hover:text-white hover:underline">Skip for now</button>
