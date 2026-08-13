@@ -21,6 +21,7 @@ const INTERACTION_ICONS: Record<TileInteraction, string> = {
 export default function DeadHexGame() {
   const [hexState] = useState(() => new DeadHexState());
   const [state, setState] = useState<DeadHexStateData>(hexState.getState());
+  const [bestScore, setBestScore] = useState(0);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [dragging, setDragging] = useState(false);
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
@@ -30,6 +31,19 @@ export default function DeadHexGame() {
     const unsub = hexState.subscribe((s) => setState({ ...s }));
     return () => { unsub(); };
   }, [hexState]);
+
+  useEffect(() => {
+    setBestScore(Number(window.localStorage.getItem("deadhex-best-score") ?? "0"));
+  }, []);
+
+  useEffect(() => {
+    if (!state.gameOver || !state.victory || state.score <= 0) return;
+    const currentBest = Number(window.localStorage.getItem("deadhex-best-score") ?? "0");
+    if (state.score > currentBest) {
+      window.localStorage.setItem("deadhex-best-score", String(state.score));
+      setBestScore(state.score);
+    }
+  }, [state.gameOver, state.score, state.victory]);
 
   const handleTileClick = useCallback((tileId: string) => {
     hexState.expandTile(tileId);
@@ -76,6 +90,7 @@ export default function DeadHexGame() {
           </div>
         </div>
         <span className="text-white/50">Turn {state.turns}/{state.maxTurns}</span>
+        <span className="text-cyan-300/45">Record {bestScore}</span>
         {state.discoveredSuspects.length > 0 && (
           <button
             onClick={() => hexState.startAccusation()}
