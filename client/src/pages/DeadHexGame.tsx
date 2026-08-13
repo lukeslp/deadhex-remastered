@@ -4,6 +4,8 @@ import { Link } from "wouter";
 import { DeadHexState, type DeadHexStateData, TILE_COLORS, type TileInteraction } from "../game/deadhex/DeadHexState";
 import FeedbackControls from "../components/FeedbackControls";
 import { feedback } from "../lib/feedback";
+import { createSeededRandom, runWithDemoRandom } from "../lib/autopilot";
+import { isDemoMode } from "../lib/demo";
 
 const HEX_SIZE = 38;
 const SQRT3 = Math.sqrt(3);
@@ -21,7 +23,8 @@ const INTERACTION_ICONS: Record<TileInteraction, string> = {
 };
 
 export default function DeadHexGame() {
-  const [hexState] = useState(() => new DeadHexState());
+  const demoRandom = useRef(createSeededRandom(0x44455848));
+  const [hexState] = useState(() => isDemoMode() ? runWithDemoRandom(demoRandom.current, () => new DeadHexState()) : new DeadHexState());
   const [state, setState] = useState<DeadHexStateData>(hexState.getState());
   const [bestScore, setBestScore] = useState(0);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
@@ -32,6 +35,22 @@ export default function DeadHexGame() {
   useEffect(() => {
     const unsub = hexState.subscribe((s) => setState({ ...s }));
     return () => { unsub(); };
+  }, [hexState]);
+
+  useEffect(() => {
+    if (!isDemoMode()) return;
+    const priority: TileInteraction[] = ["evidence", "suspect", "reveal", "challenge", "prompt", "root", "foil", "deadend", "trap", "solution"];
+    const timer = window.setInterval(() => {
+      const current = hexState.getState();
+      if (current.gameOver) return;
+      const next = priority
+        .map((interaction) => current.tiles.find((tile) => !tile.expanded && tile.interaction === interaction))
+        .find(Boolean) ?? current.tiles.find((tile) => !tile.expanded);
+      if (!next) return;
+      runWithDemoRandom(demoRandom.current, () => hexState.expandTile(next.id));
+      feedback.trigger(next.interaction === "evidence" ? "loot" : next.interaction === "trap" ? "danger" : "tap");
+    }, 850);
+    return () => window.clearInterval(timer);
   }, [hexState]);
 
   useEffect(() => {
