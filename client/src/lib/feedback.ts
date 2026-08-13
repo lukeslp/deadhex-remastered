@@ -13,6 +13,14 @@ export type FeedbackCue =
   | "victory"
   | "defeat";
 
+export interface VisualCue {
+  cue: FeedbackCue;
+  icon: string;
+  label: string;
+  detail: string;
+  color: string;
+}
+
 type ToneShape = OscillatorType;
 
 const HAPTICS: Record<FeedbackCue, number | number[]> = {
@@ -28,17 +36,33 @@ const HAPTICS: Record<FeedbackCue, number | number[]> = {
   defeat: [70, 50, 85],
 };
 
+const VISUAL_CUES: Record<FeedbackCue, Omit<VisualCue, "cue">> = {
+  tap: { icon: "●", label: "Action confirmed", detail: "A control was activated.", color: "#CBD5E1" },
+  assign: { icon: "↗", label: "Assignment updated", detail: "Your selection is active.", color: "#FBBF24" },
+  move: { icon: "→", label: "Moved", detail: "Position updated.", color: "#93C5FD" },
+  attack: { icon: "✦", label: "Attack", detail: "Combat action resolved.", color: "#FCA5A5" },
+  loot: { icon: "✚", label: "Reward found", detail: "An item, clue, or resource was collected.", color: "#86EFAC" },
+  build: { icon: "▰", label: "Construction complete", detail: "A colony project has been completed.", color: "#FDBA74" },
+  positive: { icon: "✓", label: "Positive outcome", detail: "The action completed successfully.", color: "#86EFAC" },
+  danger: { icon: "!", label: "Warning", detail: "A hazard or setback needs attention.", color: "#FDE047" },
+  victory: { icon: "★", label: "Victory", detail: "Your objective was completed.", color: "#FDE68A" },
+  defeat: { icon: "×", label: "Run ended", detail: "This attempt has concluded.", color: "#FCA5A5" },
+};
+
 class FeedbackManager {
   private context: AudioContext | null = null;
   private soundEnabled = true;
   private hapticsEnabled = true;
+  private visualEnabled = false;
   private initialized = false;
+  private visualListeners = new Set<(cue: VisualCue) => void>();
 
   private initialize() {
     if (this.initialized || typeof window === "undefined") return;
     this.initialized = true;
     this.soundEnabled = window.localStorage.getItem("micro-games-sound") !== "off";
     this.hapticsEnabled = window.localStorage.getItem("micro-games-haptics") !== "off";
+    this.visualEnabled = window.localStorage.getItem("micro-games-visual-cues") === "on";
   }
 
   isSoundEnabled() {
@@ -49,6 +73,11 @@ class FeedbackManager {
   isHapticsEnabled() {
     this.initialize();
     return this.hapticsEnabled;
+  }
+
+  isVisualEnabled() {
+    this.initialize();
+    return this.visualEnabled;
   }
 
   setSoundEnabled(enabled: boolean) {
@@ -63,10 +92,25 @@ class FeedbackManager {
     window.localStorage.setItem("micro-games-haptics", enabled ? "on" : "off");
   }
 
+  setVisualEnabled(enabled: boolean) {
+    this.initialize();
+    this.visualEnabled = enabled;
+    window.localStorage.setItem("micro-games-visual-cues", enabled ? "on" : "off");
+  }
+
+  subscribeVisualCues(listener: (cue: VisualCue) => void) {
+    this.visualListeners.add(listener);
+    return () => this.visualListeners.delete(listener);
+  }
+
   trigger(cue: FeedbackCue) {
     this.initialize();
     this.playSound(cue);
     this.vibrate(cue);
+    if (this.visualEnabled) {
+      const visual = { cue, ...VISUAL_CUES[cue] };
+      this.visualListeners.forEach((listener) => listener(visual));
+    }
   }
 
   private getContext() {
