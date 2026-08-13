@@ -25,7 +25,7 @@ export default function VisualCueOverlay() {
         {cue ? `${cue.label}. ${cue.detail}` : ""}
       </div>
       {cue && (
-        <div className="pointer-events-none fixed inset-x-0 top-20 z-[70] flex justify-center px-4" role="status" aria-live="polite">
+        <div className="pointer-events-none fixed inset-x-0 top-20 z-[70] flex justify-center px-4">
           <div
             className="flex max-w-sm items-center gap-3 rounded-xl border bg-black/90 px-4 py-3 shadow-2xl backdrop-blur-sm feedback-visual-cue"
             style={{ borderColor: `${cue.color}B3`, boxShadow: `0 0 0 3px ${cue.color}22` }}
