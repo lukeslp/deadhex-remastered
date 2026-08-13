@@ -9,6 +9,7 @@ import {
   DialogTitle,
 } from "./ui/dialog";
 import { feedback, type AccessibilityPreferences } from "../lib/feedback";
+import { isDemoMode } from "../lib/demo";
 
 const ONBOARDING_KEY = "micro-games-accessibility-onboarding-seen";
 
@@ -43,7 +44,7 @@ function PreferenceCard({ icon, title, description, enabled, onToggle }: Prefere
 }
 
 export default function AccessibilityOnboarding() {
-  const [open, setOpen] = useState(() => typeof window !== "undefined" && window.localStorage.getItem(ONBOARDING_KEY) !== "1");
+  const [open, setOpen] = useState(() => typeof window !== "undefined" && !isDemoMode() && window.localStorage.getItem(ONBOARDING_KEY) !== "1");
   const [step, setStep] = useState(1);
   const [preferences, setPreferences] = useState<AccessibilityPreferences>(() => feedback.getPreferences());
 
