@@ -66,4 +66,4 @@ React, TypeScript, Vite, and Tailwind CSS. DeadHex draws its board with HTML and
 
 My original project code is available under the [MIT License](LICENSE).
 
-The retained template UI components in `client/src/components/ui` use the shadcn/ui configuration in `components.json` and wrap third-party Radix UI and Sonner components. Third-party code and installed packages remain subject to their upstream licenses.
+The retained template UI components in `client/src/components/ui` are adapted from shadcn/ui and wrap third-party Radix UI and Sonner components. I include shadcn/ui's copyright and full MIT permission notice in [the UI license](client/src/components/ui/LICENSE). Third-party code and installed packages remain subject to their upstream licenses.
