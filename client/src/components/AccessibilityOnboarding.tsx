@@ -1,4 +1,4 @@
-// AccessibilityOnboarding — first-run preference setup for sound, haptics, and visual cue labels.
+// AccessibilityOnboarding: first-run preference setup for sound, haptics, and visual cue labels.
 import { useEffect, useState } from "react";
 import {
   Dialog,
@@ -94,9 +94,9 @@ export default function AccessibilityOnboarding() {
           <>
             <DialogHeader className="text-left">
               <p className="font-mono text-[11px] tracking-[0.18em] text-amber-300">PLAYER PREFERENCES · 1 OF 2</p>
-              <DialogTitle className="text-2xl text-white">Make the games feel right.</DialogTitle>
+              <DialogTitle className="text-2xl text-white">Make the game feel right.</DialogTitle>
               <DialogDescription className="text-sm leading-6 text-white/70">
-                Pick the feedback that helps you play. You can change these controls in any game header later.
+                Pick the feedback that helps you play. You can change these controls in the game header later.
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-2" aria-label="Feedback preferences">

@@ -1,6 +1,5 @@
-// DeadHex — Hex grid detective mystery game
+// DeadHex: hex grid detective mystery game
 import { useState, useEffect, useCallback, useRef } from "react";
-import { Link } from "wouter";
 import { DeadHexState, type DeadHexStateData, TILE_COLORS, type TileInteraction } from "../game/deadhex/DeadHexState";
 import FeedbackControls from "../components/FeedbackControls";
 import { feedback } from "../lib/feedback";
@@ -126,7 +125,6 @@ export default function DeadHexGame() {
     <div className="min-h-screen bg-[#060612] text-white flex flex-col overflow-hidden">
       {/* Header */}
       <header className="flex items-center justify-between px-4 py-2 border-b border-cyan-900/30 bg-[#060612] z-20">
-        <Link href="/" className="text-cyan-400 hover:text-cyan-300 text-xs font-mono">← Portal</Link>
         <h1 className="text-lg font-bold" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>🔍 DeadHex</h1>
         <div className="flex items-center gap-2">
           <FeedbackControls accent="#22D3EE" />
